@@ -224,4 +224,24 @@ export const dataService = {
   getSimulationData() {
     return simulationInputsData;
   },
+
+  // Calculate real dataset aggregates & metrics
+  computeAggregates(buildings: BuildingData[], roads: RoadData[], infrastructure: InfrastructurePoint[]) {
+    const totalRoadLengthKm = roads.reduce((acc, r) => acc + (r.lengthKm || 0), 0);
+    const avgBuildingHeight = buildings.length > 0
+      ? buildings.reduce((acc, b) => acc + (b.height || 0), 0) / buildings.length
+      : 0;
+    const totalFootprintArea = buildings.reduce((acc, b) => acc + (b.footprintAreaSqm || 0), 0);
+    const tallBuildingsCount = buildings.filter((b) => b.height >= 35.0).length;
+
+    return {
+      totalBuildings: buildings.length,
+      totalRoads: roads.length,
+      totalInfrastructure: infrastructure.length,
+      totalRoadLengthKm: Math.round(totalRoadLengthKm * 10) / 10,
+      avgBuildingHeightM: Math.round(avgBuildingHeight * 10) / 10,
+      totalFootprintSqKm: Math.round((totalFootprintArea / 1000000) * 100) / 100,
+      tallBuildingsCount,
+    };
+  },
 };
