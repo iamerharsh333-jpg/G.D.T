@@ -172,3 +172,35 @@ export interface DatasetMetadata {
   processed_at: string;
   layers: Record<string, LayerMetadata>;
 }
+
+// Type Guards for Runtime Geospatial Model Validation
+export function isBuildingData(obj: any): obj is BuildingData {
+  return obj && typeof obj.height === 'number' && obj.coordinates && typeof obj.coordinates.lat === 'number';
+}
+
+export function isRoadData(obj: any): obj is RoadData {
+  return obj && typeof obj.lanes === 'number' && typeof obj.lengthKm === 'number' && Array.isArray(obj.coordinates);
+}
+
+export function isInfrastructurePoint(obj: any): obj is InfrastructurePoint {
+  return obj && typeof obj.category === 'string' && typeof obj.lat === 'number' && typeof obj.lng === 'number';
+}
+
+// Gurugram Urban Center & GMDA Bounding Constants
+export const GURUGRAM_COORDINATES = {
+  CYBER_CITY: { lng: 77.0890, lat: 28.4940, height: 1200.0 },
+  UDYOG_VIHAR: { lng: 77.0780, lat: 28.5020, height: 1400.0 },
+  NH48_CORRIDOR: { lng: 77.0850, lat: 28.4980, height: 1800.0 },
+  GOLF_COURSE_ROAD: { lng: 77.1000, lat: 28.4550, height: 2500.0 },
+  REGION_OVERVIEW: { lng: 77.0850, lat: 28.4800, height: 9500.0 },
+} as const;
+
+export const GMDA_BOUNDARY_COORDINATES = [
+  76.9200, 28.3400,
+  76.9000, 28.4200,
+  76.9800, 28.5200,
+  77.1250, 28.5150,
+  77.1450, 28.4450,
+  77.1150, 28.3600,
+  77.0100, 28.3300,
+] as const;
