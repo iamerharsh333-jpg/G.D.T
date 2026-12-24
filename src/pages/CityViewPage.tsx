@@ -1,15 +1,18 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { CesiumMap } from '../components/map/CesiumMap';
+import { CinematicHudOverlay } from '../components/map/CinematicHudOverlay';
 import { MapLayerControls } from '../components/map/MapLayerControls';
 import { BuildingDetailPanel } from '../components/panels/BuildingDetailPanel';
 import { RoadDetailPanel } from '../components/panels/RoadDetailPanel';
 import { InfrastructureDetailPanel } from '../components/panels/InfrastructureDetailPanel';
 import {
   BuildingData,
+  CameraPresetKey,
   InfrastructurePoint,
   MapCameraState,
   MapLayerConfig,
   RoadData,
+  TimeOfDay,
 } from '../types';
 
 interface CityViewPageProps {
@@ -26,11 +29,14 @@ interface CityViewPageProps {
   onSelectInfrastructure?: (item: InfrastructurePoint | null) => void;
   cameraState: MapCameraState;
   onCameraChange: (cameraState: MapCameraState) => void;
-  flyToPresetKey: 'cybercity' | 'golfcourse' | 'nh48' | 'overview' | 'udyogvihar' | null;
-  onFlyToPreset: (presetKey: 'cybercity' | 'golfcourse' | 'nh48' | 'overview' | 'udyogvihar') => void;
+  flyToPresetKey: CameraPresetKey | null;
+  onFlyToPreset: (presetKey: CameraPresetKey) => void;
   onSelectBasemap?: (style: 'dark' | 'satellite' | 'osm') => void;
+  onSelectTimeOfDay?: (tod: TimeOfDay) => void;
   focusedBuilding: BuildingData | null;
+  streetViewBuilding?: BuildingData | null;
   onFocusBuilding: (building: BuildingData) => void;
+  onStreetViewBuilding?: (building: BuildingData) => void;
   onFocusInfrastructure?: (item: InfrastructurePoint) => void;
 }
 
@@ -41,6 +47,7 @@ export const CityViewPage: React.FC<CityViewPageProps> = ({
   layerConfig,
   onToggleLayer,
   onSelectBasemap,
+  onSelectTimeOfDay,
   selectedBuilding,
   selectedRoad,
   selectedInfrastructure,
@@ -52,9 +59,13 @@ export const CityViewPage: React.FC<CityViewPageProps> = ({
   flyToPresetKey,
   onFlyToPreset,
   focusedBuilding,
+  streetViewBuilding,
   onFocusBuilding,
+  onStreetViewBuilding,
   onFocusInfrastructure,
 }) => {
+  const [showHud, setShowHud] = useState(true);
+
   return (
     <div className="relative w-full h-full flex-1 overflow-hidden bg-[#0a0d14]">
       {/* 3D Cesium Viewport */}
@@ -72,6 +83,20 @@ export const CityViewPage: React.FC<CityViewPageProps> = ({
         onCameraChange={onCameraChange}
         flyToPresetKey={flyToPresetKey}
         focusedBuilding={focusedBuilding}
+        streetViewBuilding={streetViewBuilding}
+      />
+
+      {/* Floating Tokyo-IOC Style Glassmorphic HUD */}
+      <CinematicHudOverlay
+        buildings={buildings}
+        roads={roads}
+        infrastructure={infrastructure}
+        cameraState={cameraState}
+        timeOfDay={layerConfig.timeOfDay || 'dusk'}
+        onSelectTimeOfDay={onSelectTimeOfDay}
+        onFlyToPreset={onFlyToPreset}
+        showHud={showHud}
+        onToggleHud={() => setShowHud((prev) => !prev)}
       />
 
       {/* Floating Layer Controls on Top-Right */}
@@ -91,6 +116,7 @@ export const CityViewPage: React.FC<CityViewPageProps> = ({
             building={selectedBuilding}
             onClose={() => onSelectBuilding(null)}
             onFocusBuilding={onFocusBuilding}
+            onStreetViewBuilding={onStreetViewBuilding}
           />
         </div>
       )}

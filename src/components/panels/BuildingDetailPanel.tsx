@@ -20,12 +20,14 @@ interface BuildingDetailPanelProps {
   building: BuildingData | null;
   onClose: () => void;
   onFocusBuilding?: (building: BuildingData) => void;
+  onStreetViewBuilding?: (building: BuildingData) => void;
 }
 
 export const BuildingDetailPanel: React.FC<BuildingDetailPanelProps> = ({
   building,
   onClose,
   onFocusBuilding,
+  onStreetViewBuilding,
 }) => {
   const [showRawTags, setShowRawTags] = useState(false);
 
@@ -285,17 +287,26 @@ export const BuildingDetailPanel: React.FC<BuildingDetailPanelProps> = ({
         {onFocusBuilding && (
           <button
             onClick={() => onFocusBuilding(building)}
-            className="flex-1 py-1.5 px-3 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-medium flex items-center justify-center space-x-1.5 transition shadow-lg shadow-cyan-950"
+            className="flex-1 py-1.5 px-2.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-medium flex items-center justify-center space-x-1 transition shadow-lg shadow-cyan-950"
           >
             <Compass className="w-3.5 h-3.5" />
-            <span>Focus 3D View</span>
+            <span>3D View</span>
+          </button>
+        )}
+        {onStreetViewBuilding && (
+          <button
+            onClick={() => onStreetViewBuilding(building)}
+            className="flex-1 py-1.5 px-2.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-medium flex items-center justify-center space-x-1 transition shadow-lg shadow-amber-950"
+          >
+            <MapPin className="w-3.5 h-3.5" />
+            <span>Street View</span>
           </button>
         )}
         <button
           onClick={onClose}
-          className="py-1.5 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition border border-slate-700"
+          className="py-1.5 px-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition border border-slate-700"
         >
-          Deselect
+          Close
         </button>
       </div>
     </div>

@@ -129,6 +129,18 @@ export interface InfrastructurePoint {
   rawTags?: Record<string, any>;
 }
 
+export type TimeOfDay = 'day' | 'noon' | 'dusk' | 'night';
+
+export type CameraPresetKey =
+  | 'cybercity'
+  | 'golfcourse'
+  | 'nh48'
+  | 'overview'
+  | 'udyogvihar'
+  | 'street-cybercity'
+  | 'street-nh48'
+  | 'building-hero';
+
 export interface MapLayerConfig {
   buildings: boolean;
   roads: boolean;
@@ -146,6 +158,7 @@ export interface MapLayerConfig {
   boundaries: boolean;
   greenCover: boolean;
   nightLighting: boolean;
+  timeOfDay?: TimeOfDay;
   basemapStyle: 'dark' | 'satellite' | 'osm';
 }
 

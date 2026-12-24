@@ -3,11 +3,13 @@ import * as Cesium from 'cesium';
 import 'cesium/Build/Cesium/Widgets/widgets.css';
 import {
   BuildingData,
+  CameraPresetKey,
   InfrastructurePoint,
   MapCameraState,
   MapLayerConfig,
   RoadData,
 } from '../../types';
+import { createBuildingFacadeMaterial } from './buildingMaterials';
 
 interface CesiumMapProps {
   buildings: BuildingData[];
@@ -21,8 +23,9 @@ interface CesiumMapProps {
   onSelectRoad?: (road: RoadData | null) => void;
   onSelectInfrastructure?: (item: InfrastructurePoint | null) => void;
   onCameraChange?: (cameraState: MapCameraState) => void;
-  flyToPresetKey?: 'cybercity' | 'golfcourse' | 'nh48' | 'overview' | 'udyogvihar' | null;
+  flyToPresetKey?: CameraPresetKey | null;
   focusedBuilding?: BuildingData | null;
+  streetViewBuilding?: BuildingData | null;
 }
 
 // Helper to generate lightweight procedural 3D canopy trees strictly within verified park polygon bounds
@@ -101,6 +104,7 @@ export const CesiumMap: React.FC<CesiumMapProps> = ({
   onCameraChange,
   flyToPresetKey,
   focusedBuilding,
+  streetViewBuilding,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const viewerRef = useRef<Cesium.Viewer | null>(null);
@@ -193,6 +197,8 @@ export const CesiumMap: React.FC<CesiumMapProps> = ({
     viewer.scene.globe.baseColor = Cesium.Color.fromCssColorString('#090d16');
     viewer.scene.globe.depthTestAgainstTerrain = false;
     viewer.shadows = true;
+    viewer.shadowMap.softShadows = true;
+    viewer.shadowMap.size = 2048;
     viewer.terrainShadows = Cesium.ShadowMode.RECEIVE_ONLY;
     viewer.scene.backgroundColor = Cesium.Color.fromCssColorString('#0a0d14');
 
@@ -204,10 +210,11 @@ export const CesiumMap: React.FC<CesiumMapProps> = ({
     viewer.scene.fog.density = 0.00010;
     viewer.scene.fog.screenSpaceErrorFactor = 2.0;
 
-    // FXAA Anti-Aliasing for clean building edges on Apple Silicon
+    // FXAA Anti-Aliasing & Street-Level Zoom Freedom (down to 4m eye level)
     if (viewer.scene.postProcessStages?.fxaa) {
       viewer.scene.postProcessStages.fxaa.enabled = true;
     }
+    viewer.scene.screenSpaceCameraController.minimumZoomDistance = 4;
 
     // Camera initial position focused over real Gurugram Cyber City & Udyog Vihar with dynamic perspective
     viewer.camera.setView({
@@ -301,22 +308,26 @@ export const CesiumMap: React.FC<CesiumMapProps> = ({
             // Enable Real 3D Sun Shadow Casting & Angle-of-Incidence Facade Shading
             entity.polygon.shadows = new Cesium.ConstantProperty(Cesium.ShadowMode.ENABLED);
 
+            // Procedural architectural facade texture (cached per style & lighting mode)
+            const initialLit = (layerConfig.timeOfDay || 'dusk') === 'dusk' || (layerConfig.timeOfDay || 'dusk') === 'night';
+            const facadeMat = createBuildingFacadeMaterial(bldType, height, initialLit);
+
             // Differentiated visual definition based on height provenance (Solid Opaque, Zero Ghosting)
             if (heightSource === 'source-provided') {
-              // Exact surveyed height (DLF Gateway Tower, 60m): Solid opaque facade with bright cyan roof coping
-              entity.polygon.material = new Cesium.ColorMaterialProperty(baseColor);
+              // Exact surveyed height (DLF Gateway Tower, 60m): Textured facade with bright cyan roof coping
+              entity.polygon.material = facadeMat;
               entity.polygon.outline = new Cesium.ConstantProperty(true);
               entity.polygon.outlineColor = new Cesium.ConstantProperty(Cesium.Color.fromCssColorString('#00f0ff'));
               entity.polygon.outlineWidth = new Cesium.ConstantProperty(2.2);
             } else if (heightSource === 'levels-derived') {
-              // Levels-derived (DLF Epitome, Cyber Park): Solid architectural coping
-              entity.polygon.material = new Cesium.ColorMaterialProperty(baseColor);
+              // Levels-derived (DLF Epitome, Cyber Park): Textured facade with architectural coping
+              entity.polygon.material = facadeMat;
               entity.polygon.outline = new Cesium.ConstantProperty(true);
               entity.polygon.outlineColor = new Cesium.ConstantProperty(outlineColor);
               entity.polygon.outlineWidth = new Cesium.ConstantProperty(1.6);
             } else {
-              // Algorithmically estimated height: Solid matte architectural material with clean structural outline
-              entity.polygon.material = new Cesium.ColorMaterialProperty(baseColor);
+              // Algorithmically estimated height: Textured facade with clean structural outline
+              entity.polygon.material = facadeMat;
               entity.polygon.outline = new Cesium.ConstantProperty(true);
               entity.polygon.outlineColor = new Cesium.ConstantProperty(outlineColor.withAlpha(0.60));
               entity.polygon.outlineWidth = new Cesium.ConstantProperty(1.0);
@@ -929,18 +940,125 @@ export const CesiumMap: React.FC<CesiumMapProps> = ({
       dataSourcesRef.current.boundary.show = layerConfig.boundaries;
     }
 
-    // Dynamic Atmospheric Lighting Update (Day Sun with Shadows vs Dark Technical GIS Mode)
+    // Dynamic Cinematic Time-of-Day Lighting & Road Glow (Day | Noon | Dusk | Night)
     if (viewerRef.current) {
       const viewer = viewerRef.current;
-      viewer.scene.globe.enableLighting = !layerConfig.nightLighting;
-      viewer.shadows = !layerConfig.nightLighting;
-      viewer.terrainShadows = !layerConfig.nightLighting ? Cesium.ShadowMode.RECEIVE_ONLY : Cesium.ShadowMode.DISABLED;
-      viewer.scene.globe.baseColor = layerConfig.nightLighting
-        ? Cesium.Color.fromCssColorString('#090d16')
-        : Cesium.Color.fromCssColorString('#1e2433');
-      viewer.scene.backgroundColor = layerConfig.nightLighting
-        ? Cesium.Color.fromCssColorString('#0a0d14')
-        : Cesium.Color.fromCssColorString('#0f172a');
+      const tod = layerConfig.timeOfDay || (layerConfig.nightLighting ? 'night' : 'day');
+      const isNightOrDusk = tod === 'dusk' || tod === 'night';
+
+      if (tod === 'day') {
+        viewer.clock.currentTime = Cesium.JulianDate.fromDate(new Date('2026-11-19T09:30:00+05:30'));
+        viewer.scene.light = new Cesium.DirectionalLight({
+          direction: new Cesium.Cartesian3(0.52, 0.48, -0.71),
+          color: Cesium.Color.fromCssColorString('#fffcf0'),
+          intensity: 2.2,
+        });
+        viewer.scene.globe.enableLighting = true;
+        viewer.shadows = true;
+        viewer.terrainShadows = Cesium.ShadowMode.RECEIVE_ONLY;
+        viewer.scene.fog.density = 0.00008;
+        viewer.scene.globe.baseColor = Cesium.Color.fromCssColorString('#161e2e');
+        viewer.scene.backgroundColor = Cesium.Color.fromCssColorString('#0c1322');
+      } else if (tod === 'noon') {
+        viewer.clock.currentTime = Cesium.JulianDate.fromDate(new Date('2026-11-19T12:45:00+05:30'));
+        viewer.scene.light = new Cesium.DirectionalLight({
+          direction: new Cesium.Cartesian3(0.18, 0.22, -0.96),
+          color: Cesium.Color.fromCssColorString('#ffffff'),
+          intensity: 2.6,
+        });
+        viewer.scene.globe.enableLighting = true;
+        viewer.shadows = true;
+        viewer.terrainShadows = Cesium.ShadowMode.RECEIVE_ONLY;
+        viewer.scene.fog.density = 0.00006;
+        viewer.scene.globe.baseColor = Cesium.Color.fromCssColorString('#1b2436');
+        viewer.scene.backgroundColor = Cesium.Color.fromCssColorString('#0f172a');
+      } else if (tod === 'dusk') {
+        viewer.clock.currentTime = Cesium.JulianDate.fromDate(new Date('2026-11-19T17:45:00+05:30'));
+        viewer.scene.light = new Cesium.DirectionalLight({
+          direction: new Cesium.Cartesian3(-0.68, 0.42, -0.60),
+          color: Cesium.Color.fromCssColorString('#ffb067'),
+          intensity: 1.85,
+        });
+        viewer.scene.globe.enableLighting = true;
+        viewer.shadows = true;
+        viewer.terrainShadows = Cesium.ShadowMode.RECEIVE_ONLY;
+        viewer.scene.fog.density = 0.00014;
+        viewer.scene.globe.baseColor = Cesium.Color.fromCssColorString('#0b101d');
+        viewer.scene.backgroundColor = Cesium.Color.fromCssColorString('#080c17');
+      } else {
+        viewer.clock.currentTime = Cesium.JulianDate.fromDate(new Date('2026-11-19T21:30:00+05:30'));
+        viewer.scene.light = new Cesium.DirectionalLight({
+          direction: new Cesium.Cartesian3(0.42, -0.38, -0.82),
+          color: Cesium.Color.fromCssColorString('#60a5fa'),
+          intensity: 0.95,
+        });
+        viewer.scene.globe.enableLighting = false;
+        viewer.shadows = false;
+        viewer.terrainShadows = Cesium.ShadowMode.DISABLED;
+        viewer.scene.fog.density = 0.00012;
+        viewer.scene.globe.baseColor = Cesium.Color.fromCssColorString('#060913');
+        viewer.scene.backgroundColor = Cesium.Color.fromCssColorString('#050811');
+      }
+
+      // Subtle bloom in Dusk/Night mode for warm arterial glow & lit windows
+      if (viewer.scene.postProcessStages?.bloom) {
+        const bloom = viewer.scene.postProcessStages.bloom;
+        bloom.enabled = isNightOrDusk;
+        if (isNightOrDusk) {
+          bloom.uniforms.contrast = 118;
+          bloom.uniforms.brightness = -0.25;
+          bloom.uniforms.delta = 0.9;
+          bloom.uniforms.sigma = 1.6;
+          bloom.uniforms.stepSize = 2.0;
+        }
+      }
+
+      // Sync building facade window lighting with Day/Noon vs Dusk/Night
+      if (dataSourcesRef.current.buildings) {
+        const bldEntities = dataSourcesRef.current.buildings.entities.values;
+        for (let i = 0; i < bldEntities.length; i++) {
+          const ent = bldEntities[i];
+          if (!ent.polygon) continue;
+          const bType = String(
+            ent.properties?.building_type?.getValue() || ent.properties?.building?.getValue() || 'yes'
+          );
+          const h = ent.properties?.height?.getValue() || 12;
+          ent.polygon.material = createBuildingFacadeMaterial(bType, h, isNightOrDusk);
+        }
+      }
+
+      // Enhance arterial road glow in Dusk/Night mode (Tokyo IOC warm golden corridors)
+      if (dataSourcesRef.current.roads) {
+        const roadEntities = dataSourcesRef.current.roads.entities.values;
+        for (let i = 0; i < roadEntities.length; i++) {
+          const ent = roadEntities[i];
+          if (!ent.polyline) continue;
+          const priority = ent.properties?.visual_priority?.getValue() || 3;
+          if (priority === 1) {
+            ent.polyline.material = isNightOrDusk
+              ? new Cesium.PolylineGlowMaterialProperty({
+                  glowPower: 0.28,
+                  color: Cesium.Color.fromCssColorString('#f59e0b'),
+                })
+              : new Cesium.PolylineOutlineMaterialProperty({
+                  color: Cesium.Color.fromCssColorString('#181f2a'),
+                  outlineColor: Cesium.Color.fromCssColorString('#f59e0b'),
+                  outlineWidth: 2.0,
+                });
+          } else if (priority === 2) {
+            ent.polyline.material = isNightOrDusk
+              ? new Cesium.PolylineGlowMaterialProperty({
+                  glowPower: 0.18,
+                  color: Cesium.Color.fromCssColorString('#fb923c'),
+                })
+              : new Cesium.PolylineOutlineMaterialProperty({
+                  color: Cesium.Color.fromCssColorString('#222b3a'),
+                  outlineColor: Cesium.Color.fromCssColorString('#38bdf8'),
+                  outlineWidth: 1.2,
+                });
+          }
+        }
+      }
 
       // Dynamic Basemap Surface Switcher (Zero Paid API Key Architecture)
       const targetStyle = layerConfig.basemapStyle || 'dark';
@@ -1053,8 +1171,57 @@ export const CesiumMap: React.FC<CesiumMapProps> = ({
         },
         duration: 1.8,
       });
+    } else if (flyToPresetKey === 'street-cybercity') {
+      viewer.camera.flyTo({
+        destination: Cesium.Cartesian3.fromDegrees(77.0886, 28.4946, 18.0),
+        orientation: {
+          heading: Cesium.Math.toRadians(38.0),
+          pitch: Cesium.Math.toRadians(-7.0),
+          roll: 0.0,
+        },
+        duration: 1.6,
+      });
+    } else if (flyToPresetKey === 'street-nh48') {
+      viewer.camera.flyTo({
+        destination: Cesium.Cartesian3.fromDegrees(77.0858, 28.4962, 20.0),
+        orientation: {
+          heading: Cesium.Math.toRadians(22.0),
+          pitch: Cesium.Math.toRadians(-8.0),
+          roll: 0.0,
+        },
+        duration: 1.6,
+      });
+    } else if (flyToPresetKey === 'building-hero') {
+      viewer.camera.flyTo({
+        destination: Cesium.Cartesian3.fromDegrees(77.0872, 28.4926, 135.0),
+        orientation: {
+          heading: Cesium.Math.toRadians(35.0),
+          pitch: Cesium.Math.toRadians(-24.0),
+          roll: 0.0,
+        },
+        duration: 1.5,
+      });
     }
   }, [flyToPresetKey]);
+
+  // Street-Level View Facing Selected Building
+  useEffect(() => {
+    if (!viewerRef.current || !streetViewBuilding) return;
+    const viewer = viewerRef.current;
+    viewer.camera.flyTo({
+      destination: Cesium.Cartesian3.fromDegrees(
+        streetViewBuilding.coordinates.lng - 0.0007,
+        streetViewBuilding.coordinates.lat - 0.0009,
+        18.0
+      ),
+      orientation: {
+        heading: Cesium.Math.toRadians(34.0),
+        pitch: Cesium.Math.toRadians(-6.0),
+        roll: 0.0,
+      },
+      duration: 1.5,
+    });
+  }, [streetViewBuilding]);
 
   // Focus Specific Building
   useEffect(() => {

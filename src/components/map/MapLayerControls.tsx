@@ -15,12 +15,12 @@ import {
   HeartPulse,
   Globe,
 } from 'lucide-react';
-import { MapLayerConfig } from '../../types';
+import { CameraPresetKey, MapLayerConfig } from '../../types';
 
 interface MapLayerControlsProps {
   layerConfig: MapLayerConfig;
   onToggleLayer: (key: keyof MapLayerConfig) => void;
-  onFlyToPreset: (presetKey: 'cybercity' | 'golfcourse' | 'nh48' | 'overview' | 'udyogvihar') => void;
+  onFlyToPreset: (presetKey: CameraPresetKey) => void;
   onSelectBasemap?: (style: 'dark' | 'satellite' | 'osm') => void;
 }
 
@@ -326,6 +326,24 @@ export const MapLayerControls: React.FC<MapLayerControlsProps> = ({
                 className="p-1.5 rounded bg-slate-800/70 hover:bg-cyan-950 hover:text-cyan-300 text-slate-200 border border-slate-700 text-center truncate transition"
               >
                 Gurugram Wide
+              </button>
+              <button
+                onClick={() => onFlyToPreset('street-cybercity')}
+                className="p-1.5 rounded bg-cyan-950/60 hover:bg-cyan-900 text-cyan-300 border border-cyan-700/60 text-center truncate transition"
+              >
+                Street: Cyber City
+              </button>
+              <button
+                onClick={() => onFlyToPreset('street-nh48')}
+                className="p-1.5 rounded bg-cyan-950/60 hover:bg-cyan-900 text-cyan-300 border border-cyan-700/60 text-center truncate transition"
+              >
+                Street: NH-48
+              </button>
+              <button
+                onClick={() => onFlyToPreset('building-hero')}
+                className="col-span-2 p-1.5 rounded bg-amber-950/50 hover:bg-amber-900/60 text-amber-300 border border-amber-700/50 text-center truncate transition"
+              >
+                3D Towers Close-Up (135m)
               </button>
             </div>
           </div>

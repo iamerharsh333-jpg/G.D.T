@@ -18,10 +18,12 @@ import { dataService } from './services/dataService';
 import {
   ActiveView,
   BuildingData,
+  CameraPresetKey,
   InfrastructurePoint,
   MapCameraState,
   MapLayerConfig,
   RoadData,
+  TimeOfDay,
 } from './types';
 
 export const App: React.FC = () => {
@@ -60,6 +62,7 @@ export const App: React.FC = () => {
     boundaries: true,
     greenCover: true,
     nightLighting: true,
+    timeOfDay: 'dusk',
     basemapStyle: 'dark',
   });
 
@@ -74,9 +77,8 @@ export const App: React.FC = () => {
   });
 
   // Camera preset trigger
-  const [flyToPresetKey, setFlyToPresetKey] = useState<
-    'cybercity' | 'golfcourse' | 'nh48' | 'overview' | 'udyogvihar' | null
-  >(null);
+  const [flyToPresetKey, setFlyToPresetKey] = useState<CameraPresetKey | null>(null);
+  const [streetViewBuilding, setStreetViewBuilding] = useState<BuildingData | null>(null);
 
   // Load real OpenStreetMap features on mount
   useEffect(() => {
@@ -112,9 +114,24 @@ export const App: React.FC = () => {
     }));
   };
 
-  const handleFlyToPreset = (presetKey: 'cybercity' | 'golfcourse' | 'nh48' | 'overview' | 'udyogvihar') => {
+  const handleSelectTimeOfDay = (timeOfDay: TimeOfDay) => {
+    setLayerConfig((prev) => ({
+      ...prev,
+      timeOfDay,
+      nightLighting: timeOfDay === 'dusk' || timeOfDay === 'night',
+    }));
+  };
+
+  const handleFlyToPreset = (presetKey: CameraPresetKey) => {
     setFlyToPresetKey(presetKey);
     setTimeout(() => setFlyToPresetKey(null), 500);
+  };
+
+  const handleStreetViewBuilding = (bld: BuildingData) => {
+    setStreetViewBuilding(bld);
+    setSelectedBuilding(bld);
+    setActiveView('3d-city');
+    setTimeout(() => setStreetViewBuilding(null), 500);
   };
 
   const handleFocusBuilding = (bld: BuildingData) => {
@@ -190,6 +207,7 @@ export const App: React.FC = () => {
               layerConfig={layerConfig}
               onToggleLayer={handleToggleLayer}
               onSelectBasemap={handleSelectBasemap}
+              onSelectTimeOfDay={handleSelectTimeOfDay}
               selectedBuilding={selectedBuilding}
               selectedRoad={selectedRoad}
               selectedInfrastructure={selectedInfrastructure}
@@ -219,7 +237,9 @@ export const App: React.FC = () => {
               flyToPresetKey={flyToPresetKey}
               onFlyToPreset={handleFlyToPreset}
               focusedBuilding={focusedBuilding}
+              streetViewBuilding={streetViewBuilding}
               onFocusBuilding={handleFocusBuilding}
+              onStreetViewBuilding={handleStreetViewBuilding}
               onFocusInfrastructure={handleFocusInfrastructure}
             />
           )}
