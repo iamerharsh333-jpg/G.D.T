@@ -848,7 +848,18 @@ export const CesiumMap: React.FC<CesiumMapProps> = ({
       onSelectInfrastructure?.(null);
     }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
 
+    // Responsive viewport resize observer for smooth sidebar collapse & window layout changes
+    const resizeObserver = new ResizeObserver(() => {
+      if (viewer && !viewer.isDestroyed()) {
+        viewer.resize();
+      }
+    });
+    if (containerRef.current) {
+      resizeObserver.observe(containerRef.current);
+    }
+
     return () => {
+      resizeObserver.disconnect();
       handler.destroy();
       viewer.camera.changed.removeEventListener(cameraListener);
       viewer.destroy();

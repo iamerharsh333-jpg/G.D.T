@@ -16,6 +16,7 @@ import {
   Globe,
   Tag,
 } from 'lucide-react';
+import { SpatialAnalyticsPanel } from '../components/panels/SpatialAnalyticsPanel';
 
 export const ReportsAnalyticsPage: React.FC = () => {
   const [downloadSuccess, setDownloadSuccess] = useState<string | null>(null);
@@ -333,6 +334,9 @@ export const ReportsAnalyticsPage: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Live DuckDB-WASM Spatial Analytics */}
+      <SpatialAnalyticsPanel />
 
       {/* Processed Layer Deliverables & Export Center */}
       <div className="space-y-3">
